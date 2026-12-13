@@ -8,6 +8,7 @@
     ["base", "Base"], ["shoulder", "Shoulder"], ["elbow", "Elbow"], ["cutter", "Cutter"],
   ];
   const STORE = "strawshield.robot";
+  const KNOWN_ADDRESSES = ["http://10.12.194.1:8000", "http://raspberrypi.local:8000"]; // USB cable, Wi-Fi
 
   // ------------------------------------------------------------ connection
   const conn = { base: "", token: "", demo: null, live: false, fails: 0, since: 0 };
@@ -99,6 +100,12 @@
     if (saved.url && await probe(saved.url.replace(/\/+$/, ""))) {
       return useRobot(saved.url, saved.token);
     }
+    // Opened from a file or plain http: look for the robot on the USB cable and on Wi-Fi.
+    if (location.protocol !== "https:") {
+      const found = await Promise.all(KNOWN_ADDRESSES.map(async (u) => (await probe(u)) ? u : null));
+      const url = found.find(Boolean);
+      if (url) return useRobot(url, saved.token);
+    }
     setConn("bad", "No robot connected");
     openSettings();
   }
@@ -114,6 +121,11 @@
     if (!dlg.open) dlg.showModal();
   }
   $("#settings-btn").addEventListener("click", openSettings);
+  $$(".quick-addr .chip").forEach((b) => b.addEventListener("click", () => {
+    $("#robot-url").value = b.dataset.addr;
+    $("#settings-error").textContent = "";
+    $("#robot-url").focus();
+  }));
   $("#settings-form").addEventListener("submit", async (ev) => {
     const action = ev.submitter && ev.submitter.value;
     if (action === "demo") return useDemo();

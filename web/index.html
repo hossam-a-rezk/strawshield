@@ -183,6 +183,11 @@
       <label>Robot address
         <input type="url" id="robot-url" placeholder="http://raspberrypi.local:8000" autocomplete="off" spellcheck="false">
       </label>
+      <div class="quick-addr" role="group" aria-label="Common addresses">
+        <span class="muted small">Connected by</span>
+        <button type="button" class="chip" data-addr="http://raspberrypi.local:8000">Wi-Fi</button>
+        <button type="button" class="chip" data-addr="http://10.12.194.1:8000">USB cable</button>
+      </div>
       <label>Access token <span class="muted">(only if set in config.yaml)</span>
         <input type="password" id="robot-token" autocomplete="off">
       </label>

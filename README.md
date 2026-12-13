@@ -21,7 +21,8 @@ flame ► emergency stop     rain ► pause patrol     low light ► warning (ac
 |---|---|
 | `upload_to_board.bat` | Copies the code and AI model to the Pi, installs everything on first run, restarts the robot |
 | `start_system.bat` | Starts the robot on the Pi and opens the dashboard (`sim`, `stop` and `logs` options too) |
-| `board.cfg` | The Pi's user name, address and port, used by both `.bat` files |
+| `board.cfg` | The Pi's user name, address, port and default connection (Wi-Fi or USB cable), used by both `.bat` files |
+| `pi/usb_link.sh` | Turns the USB-C cable link on or off on the Pi |
 | `pi/` | Robot software (Python): hardware drivers, AI, control logic, web API |
 | `pi/config.yaml` | Every pin, servo limit, arm length, AI setting and patrol timing |
 | `pi/models/` | The YOLO model the robot loads |
@@ -82,6 +83,49 @@ Tip: to stop typing the password, run this once in PowerShell, then copy the key
 | `start_system.bat stop` | Stop the robot |
 | `start_system.bat logs` | Watch the robot's live log |
 | `start_system.bat sim` | Run the whole system on this PC with simulated hardware (needs Python 3.10+) |
+
+Add `usb` or `wifi` to any command to choose the connection for that run, for example
+`start_system.bat usb`, `upload_to_board.bat full usb` or `start_system.bat logs usb`.
+
+## Connecting with a USB cable
+
+Instead of Wi-Fi, the PC can reach the Pi over a single USB-C cable. The Pi 5 then acts as a USB
+network adapter, using Raspberry Pi's official
+[`rpi-usb-gadget`](https://github.com/raspberrypi/rpi-usb-gadget) tool. Over the cable the Pi is always at
+**`10.12.194.1`**, and the dashboard is at **http://10.12.194.1:8000**.
+
+**Turn it on once** (needs Raspberry Pi OS **Trixie**, the current 64-bit image):
+- **Option A, over Wi-Fi:** with the Pi on Wi-Fi as usual, run
+  ```
+  upload_to_board.bat enable-usb wifi
+  ```
+  It uploads the code, turns on the USB link, and reboots the Pi.
+- **Option B, when flashing:** in Raspberry Pi Imager → *Customisation* → *Interfaces & Features*, tick
+  *Enable USB Gadget Mode* (and SSH). Then you never need Wi-Fi at all.
+
+**Then, every time:**
+1. Plug the PC into the Pi 5's **USB-C port** with a **data** cable (charge-only cables won't work).
+2. Wait about a minute for the link to come up.
+3. Run `upload_to_board.bat usb` (first time) and `start_system.bat usb`.
+   To make USB the default, set `CONNECTION=usb` in `board.cfg`. Then plain `start_system.bat` uses the cable.
+
+Opening `http://10.12.194.1:8000` in a browser works too. The dashboard also finds the robot on the
+cable by itself, and its connect dialog has a **USB cable** button.
+
+**Good to know**
+- **Power:** the USB-C port is also the Pi 5's power input, so the PC powers the Pi through the same cable.
+  Many laptop ports can't supply enough for a Pi 5 plus camera. If the Pi reboots or the link drops, use a
+  powered USB hub or the Raspberry Pi USB 3 Hub, or a desktop USB-C port. The motors and servos keep their
+  own batteries/supply as before. Don't connect the PC cable and a second 5 V supply to the Pi at the same time.
+- **Driver:** Windows 10/11 normally sets up the "Remote NDIS" adapter by itself. If Device Manager shows an
+  unknown device instead, install `rpi-usb-gadget-driver-setup.exe` from the
+  [rpi-usb-gadget releases](https://github.com/raspberrypi/rpi-usb-gadget/releases).
+- **Internet Connection Sharing:** if you turn on Windows *Internet Connection Sharing* for the Pi's USB
+  adapter, the Pi gets its internet through the cable, but its address becomes `192.168.137.x`. In that case set
+  `USB_HOST=raspberrypi.local` (your Pi's hostname) in `board.cfg`.
+- **The online (Vercel) dashboard can't use the cable:** HTTPS pages can't call `http://10.12.194.1`.
+  Over USB, use the dashboard served by the Pi.
+- On the Pi: `bash ~/strawshield/pi/usb_link.sh status` shows the link, and `... usb_link.sh off` turns it off.
 
 ## The AI model
 
@@ -191,6 +235,7 @@ and every API endpoint.
 
 | Problem | Fix |
 |---|---|
+| `No Pi answered on the USB cable` | See "Connecting with a USB cable": USB-C port, data cable, link turned on, wait a minute |
 | `PCA9685 not found` | Check SDA/SCL wiring, then `sudo raspi-config` → Interface → I2C → enable, reboot, `i2cdetect -y 1` should show `40` |
 | `no camera detected` | Reseat the ribbon cable (contacts facing the right way), then `rpicam-hello --list-cameras` |
 | Servos twitch or the Pi reboots when the arm moves | Servos need their own 5–6 V supply on PCA9685 V+, with GND shared |
