@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StrawShield control station</title>
+  <meta name="description" content="Live control and monitoring for the StrawShield strawberry leaf disease robot.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 9c-6 0-11 4.5-11 10.5C9 28 15 34 20 35c5-1 11-7 11-15.5C31 13.5 26 9 20 9z" fill="#C8213A"/>
+        <path d="M20 10c-3-4-8-5-10-3 3 0 5 1.5 6.5 3.5M20 10c3-4 8-5 10-3-3 0-5 1.5-6.5 3.5M20 10V4" stroke="#2E7A4C" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        <g fill="#FCE8C8"><circle cx="15" cy="18" r="1.1"/><circle cx="22" cy="16.5" r="1.1"/><circle cx="18" cy="24" r="1.1"/><circle cx="25" cy="22.5" r="1.1"/><circle cx="21" cy="30" r="1.1"/></g>
+      </svg>
+      <div>
+        <h1>StrawShield</h1>
+        <p class="conn" id="conn"><span class="dot" aria-hidden="true"></span><span id="conn-text">Connecting to the robot…</span></p>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <div class="segmented" role="radiogroup" aria-label="Operating mode">
+        <button role="radio" aria-checked="true" data-mode="manual" id="mode-manual">Manual</button>
+        <button role="radio" aria-checked="false" data-mode="auto" id="mode-auto">Auto patrol</button>
+      </div>
+      <button class="icon-btn" id="settings-btn" aria-label="Robot connection settings" title="Connection settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="estop" id="estop" aria-pressed="false">
+        <span class="estop-ring" aria-hidden="true"></span>
+        <span id="estop-label">Emergency stop</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="alerts" id="alerts" aria-live="assertive"></div>
+
+  <main class="layout">
+    <!-- Camera -->
+    <section class="panel lens-panel" aria-labelledby="cam-h">
+      <div class="panel-head">
+        <h2 id="cam-h">Leaf camera</h2>
+        <div class="state-pill" id="state-pill">Idle</div>
+      </div>
+      <div class="lens" id="lens">
+        <img id="video" alt="Live camera view with AI detection boxes" hidden>
+        <canvas id="demo-canvas" width="640" height="480" hidden aria-label="Simulated camera view"></canvas>
+        <div class="lens-empty" id="lens-empty">
+          <p>No camera picture yet.</p>
+          <p class="muted">It appears here once the robot is connected.</p>
+        </div>
+        <div class="lens-readout" aria-live="off">
+          <span><b id="r-inf">–</b> ms detection</span>
+          <span><b id="r-fps">–</b> fps</span>
+          <span id="r-model">Model –</span>
+        </div>
+      </div>
+      <div class="ai-row">
+        <label class="switch">
+          <input type="checkbox" id="ai-enabled" checked>
+          <span class="track" aria-hidden="true"></span>
+          Disease detection
+        </label>
+        <label class="conf">
+          Minimum confidence <output id="conf-out">45%</output>
+          <input type="range" id="conf" min="10" max="95" step="5" value="45">
+        </label>
+      </div>
+
+      <div class="detections">
+        <div class="det-head">
+          <h3>In view now</h3>
+          <button class="btn btn-red" id="cut-best" disabled>Remove the top infected leaf</button>
+        </div>
+        <ol class="det-list" id="det-list">
+          <li class="empty">Nothing detected yet.</li>
+        </ol>
+        <p class="hint" id="model-hint" hidden></p>
+      </div>
+    </section>
+
+    <!-- Right column -->
+    <div class="side">
+      <section class="panel" aria-labelledby="env-h">
+        <div class="panel-head"><h2 id="env-h">Field conditions</h2></div>
+        <ul class="env">
+          <li id="env-flame">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1.2-3.6 2.3-4.6.2 1.7 1 2.6 1.9 3C11 8.5 11 5.6 12 3z"/></svg>
+            <div><strong>Flame</strong><span class="env-text">–</span></div>
+            <button class="sim-toggle" data-sensor="flame" hidden>Simulate</button>
+          </li>
+          <li id="env-rain">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5S6.5 10 6.5 14a5.5 5.5 0 0 0 11 0c0-4-5.5-10.5-5.5-10.5z"/></svg>
+            <div><strong>Rain</strong><span class="env-text">–</span></div>
+            <button class="sim-toggle" data-sensor="rain" hidden>Simulate</button>
+          </li>
+          <li id="env-dark">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <div><strong>Light</strong><span class="env-text">–</span></div>
+            <button class="sim-toggle" data-sensor="dark" hidden>Simulate</button>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel" aria-labelledby="drive-h">
+        <div class="panel-head">
+          <h2 id="drive-h">Drive</h2>
+          <span class="muted small" id="drive-readout">Stopped</span>
+        </div>
+        <div class="drive">
+          <div class="dpad" id="dpad">
+            <button data-drive="forward" aria-label="Forward" class="up"><svg viewBox="0 0 24 24"><path d="M12 5l7 9H5z"/></svg></button>
+            <button data-drive="left" aria-label="Turn left" class="left"><svg viewBox="0 0 24 24"><path d="M5 12l9-7v14z"/></svg></button>
+            <button data-drive="stop" aria-label="Stop" class="mid"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+            <button data-drive="right" aria-label="Turn right" class="right"><svg viewBox="0 0 24 24"><path d="M19 12l-9 7V5z"/></svg></button>
+            <button data-drive="backward" aria-label="Backward" class="down"><svg viewBox="0 0 24 24"><path d="M12 19l-7-9h14z"/></svg></button>
+          </div>
+          <div class="drive-side">
+            <label class="slider">
+              <span>Speed <output id="speed-out">60%</output></span>
+              <input type="range" id="speed" min="20" max="100" step="5" value="60">
+            </label>
+            <p class="hint">Hold a button, or use W A S D / arrow keys. The robot stops by itself if the connection drops.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="arm-h">
+        <div class="panel-head">
+          <h2 id="arm-h">Robotic arm</h2>
+          <span class="muted small" id="arm-readout">Still</span>
+        </div>
+        <div class="joints" id="joints">
+          <!-- filled by app.js -->
+        </div>
+        <div class="btn-row">
+          <button class="btn" data-pose="home">Home</button>
+          <button class="btn" data-pose="scan">Scan</button>
+          <button class="btn" data-pose="rest">Rest</button>
+          <span class="spacer"></span>
+          <span class="muted small">Cutter</span>
+          <button class="btn" data-cutter="open" aria-label="Open cutter">Open</button>
+          <button class="btn" data-cutter="close" aria-label="Close cutter">Close</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom -->
+    <section class="panel numbers" aria-labelledby="num-h">
+      <div class="panel-head"><h2 id="num-h">This session</h2><span class="muted small" id="uptime"></span></div>
+      <dl class="figures">
+        <div class="fig-main"><dt>Leaves removed</dt><dd id="n-removed">0</dd></div>
+        <div><dt>Detection time</dt><dd><span id="n-inf">–</span><small> ms avg</small></dd></div>
+        <div><dt>Detect-to-cut time</dt><dd><span id="n-overall">–</span><small> ms avg</small></dd></div>
+        <div><dt>Cuts attempted</dt><dd id="n-attempts">0</dd></div>
+        <div><dt>Frames analysed</dt><dd id="n-frames">0</dd></div>
+        <div><dt>Pi temperature</dt><dd><span id="n-temp">–</span><small> °C</small></dd></div>
+      </dl>
+      <ul class="by-disease" id="by-disease"></ul>
+    </section>
+
+    <section class="panel log-panel" aria-labelledby="log-h">
+      <div class="panel-head"><h2 id="log-h">Activity</h2><button class="link-btn" id="log-clear">Clear</button></div>
+      <ol class="log" id="log" aria-live="polite"></ol>
+    </section>
+  </main>
+
+  <footer class="foot">
+    StrawShield, Maadi STEM School for Girls, group 11313. Raspberry Pi 5 with YOLOv8.
+  </footer>
+
+  <dialog id="settings">
+    <form method="dialog" id="settings-form">
+      <h2>Connect to the robot</h2>
+      <p class="muted">When this page is opened from the robot itself it connects on its own. From anywhere else, enter the robot's address.</p>
+      <label>Robot address
+        <input type="url" id="robot-url" placeholder="http://raspberrypi.local:8000" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Access token <span class="muted">(only if set in config.yaml)</span>
+        <input type="password" id="robot-token" autocomplete="off">
+      </label>
+      <p class="hint" id="https-hint" hidden>This page is served over HTTPS, so browsers block plain <code>http://</code> robot addresses. Use an HTTPS tunnel to the Pi (see the README), or open the dashboard straight from the robot.</p>
+      <p class="form-error" id="settings-error" role="alert"></p>
+      <div class="btn-row">
+        <button class="btn btn-ink" value="connect" id="connect-btn">Connect</button>
+        <button class="btn" value="demo" id="demo-btn">Run the demo instead</button>
+        <span class="spacer"></span>
+        <button class="btn btn-quiet" value="cancel" formnovalidate>Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

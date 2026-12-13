@@ -1,0 +1,5 @@
+# Laptop simulation (no Raspberry Pi hardware needed)
+flask>=3.0
+pyyaml>=6.0
+numpy
+opencv-python-headless

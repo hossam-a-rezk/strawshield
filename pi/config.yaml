@@ -1,0 +1,115 @@
+# StrawShield robot configuration (Raspberry Pi 5)
+# All GPIO numbers are BCM numbers (GPIO17 = physical pin 11, etc.).
+# Check every pin against your real wiring before the first run.
+
+server:
+  host: 0.0.0.0
+  port: 8000
+  # Set a token before exposing the robot to the internet (tunnel / Vercel dashboard).
+  # When set, every control request must send header  X-API-Token: <token>
+  api_token: ""
+
+# ---------------------------------------------------------------- drive
+motors:
+  # L298N dual H-bridge. Left wheel pair on channel A, right pair on channel B.
+  left:  { ena: 12, in1: 5,  in2: 6 }
+  right: { enb: 13, in3: 19, in4: 26 }
+  invert_left: false
+  invert_right: false
+  default_speed: 0.6        # 0..1 PWM duty
+  turn_speed: 0.55
+  pwm_frequency: 1000
+  # Manual drive commands stop automatically if the dashboard stops sending them
+  # (lost Wi-Fi = robot stops).
+  deadman_seconds: 0.7
+
+# ---------------------------------------------------------------- arm
+arm:
+  i2c_address: 0x40         # PCA9685 default
+  pwm_frequency: 50
+  # Max degrees per step and delay between steps: smooth motion, less jitter and
+  # lower peak torque on the servos (poster: torque / static-equilibrium limits).
+  step_degrees: 2.0
+  step_delay: 0.012
+  servos:
+    base:     { channel: 0, min: 0,  max: 180, home: 90,  min_pulse: 500, max_pulse: 2500 }
+    shoulder: { channel: 1, min: 15, max: 165, home: 110, min_pulse: 500, max_pulse: 2500 }
+    elbow:    { channel: 2, min: 0,  max: 180, home: 60,  min_pulse: 500, max_pulse: 2500 }
+    cutter:   { channel: 3, min: 20, max: 110, home: 30,  min_pulse: 500, max_pulse: 2500 }
+  cutter_open: 95
+  cutter_closed: 25
+  cut_hold_seconds: 0.4
+  poses:
+    home: { base: 90, shoulder: 110, elbow: 60,  cutter: 30 }
+    scan: { base: 90, shoulder: 125, elbow: 45,  cutter: 30 }
+    rest: { base: 90, shoulder: 150, elbow: 20,  cutter: 30 }
+
+# Geometry used by inverse kinematics (metres). Measure your printed arm.
+kinematics:
+  link1: 0.105              # shoulder -> elbow
+  link2: 0.098              # elbow -> cutter tip
+  shoulder_height: 0.085    # shoulder axis above the ground plane of the target
+  camera_height: 0.20       # camera lens above the same plane (mounted over the arm)
+  camera_forward_offset: 0.0
+  target_distance: 0.15     # poster optimum: 0.10-0.15 m camera-to-leaf
+  camera_hfov_deg: 62.2     # Camera Module 2
+  camera_vfov_deg: 48.8
+  # servo_angle = offset + direction * joint_angle_deg
+  shoulder_offset: 0
+  shoulder_direction: 1
+  elbow_offset: 180
+  elbow_direction: -1
+  base_direction: -1        # image right -> base turns right
+
+# ---------------------------------------------------------------- sensors
+# Pi 5 has no ADC: use the digital DO pins of each module (set thresholds with
+# the blue potentiometer on each board).
+sensors:
+  flame: { pin: 17, active_high: false }   # KY-026 DO
+  rain:  { pin: 27, active_high: false }   # YL-83 + FC-37 DO goes LOW when wet
+  dark:  { pin: 22, active_high: true }    # LDR LM393 DO goes HIGH when dark
+  poll_hz: 10
+  rain_pauses_auto: true
+  dark_pauses_auto: false
+
+# ---------------------------------------------------------------- camera
+camera:
+  backend: auto             # auto | picamera2 | opencv | sim
+  width: 640
+  height: 480
+  fps: 20
+  opencv_index: 0
+  hflip: false
+  vflip: false
+  jpeg_quality: 75
+
+# ---------------------------------------------------------------- AI
+vision:
+  backend: auto             # auto | yolo | mock
+  model: models/yolov8n.pt  # replace with your trained strawberry model (best.pt)
+  imgsz: 640
+  confidence: 0.45
+  max_fps: 8
+  # Class names that mean "infected leaf - remove it". Matching ignores case,
+  # spaces and punctuation. These are the poster's disease classes.
+  target_classes:
+    - Leaf Spot
+    - Angular Leafspot
+    - Powdery Mildew Leaf
+    - Anthracnose Fruit Rot
+    - Blossom Blight
+    - Gray Mold
+    - Powdery Mildew Fruit
+    - infected
+    - diseased
+  healthy_classes: [healthy, healthy leaf]
+
+# ---------------------------------------------------------------- autonomy
+auto:
+  patrol_speed: 0.45
+  step_seconds: 0.8         # drive this long between inspections
+  settle_seconds: 0.4       # wait for the frame to stop shaking
+  scan_frames: 3            # frames to look at per stop
+  max_cuts_per_stop: 3
+  min_box_area: 0.004       # ignore tiny boxes (fraction of frame)
+  reach_window: 0.6         # only cut leaves in the middle 60 % of the image (within arm reach)

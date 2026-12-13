@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+pi/constraints.txt
+pi/runs/
+*_ncnn_model/
+.vercel
+.env*

@@ -1,0 +1,7 @@
+# Raspberry Pi 5 (Raspberry Pi OS Bookworm / Trixie, 64-bit)
+# picamera2 and lgpio come from apt (see install.sh); the venv uses --system-site-packages.
+flask>=3.0
+pyyaml>=6.0
+ultralytics>=8.3
+gpiozero>=2.0
+adafruit-circuitpython-servokit>=1.3
